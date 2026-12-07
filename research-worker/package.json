@@ -1,0 +1,24 @@
+{
+  "name": "roadmap-research-worker",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "description": "The roadmap engine's deep-research worker: pulls the roadmap-research task queue and runs a bounded headless Claude Code research per task.",
+  "engines": {
+    "node": "^22.19.0 || ^24.0.0"
+  },
+  "scripts": {
+    "start": "node src/main.ts",
+    "typecheck": "../node_modules/.bin/tsc -p tsconfig.json",
+    "test": "node --test --test-concurrency=1 'test/*.unit.test.ts'",
+    "test:integration": "node --test --test-concurrency=1 test/worker.integration.test.ts"
+  },
+  "peerDependencies": {
+    "@superdurable/dex": "1.45.17"
+  },
+  "peerDependenciesMeta": {
+    "@superdurable/dex": {
+      "optional": false
+    }
+  }
+}

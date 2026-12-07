@@ -1,0 +1,133 @@
+{
+  "schemaVersion": "dex.superdurable.io/dex-app/v1",
+  "application": {
+    "port": 8080,
+    "healthPath": "/api/health",
+    "workerSlots": 16,
+    "environment": [
+      {
+        "name": "ANTHROPIC_API_KEY",
+        "secret": true
+      },
+      {
+        "name": "ROADMAP_MODEL"
+      },
+      {
+        "name": "ROADMAP_SLACK_CHANNEL_ID"
+      },
+      {
+        "name": "ROADMAP_DECIDERS"
+      },
+      {
+        "name": "ROADMAP_REPOSITORY"
+      },
+      {
+        "name": "ROADMAP_LANGUAGE"
+      },
+      {
+        "name": "PROJECT_SYNC_ENABLED"
+      },
+      {
+        "name": "ROADMAP_PROJECT_OWNER"
+      },
+      {
+        "name": "ROADMAP_PROJECT_NUMBER"
+      }
+    ]
+  },
+  "flowDefinitions": [
+    {
+      "sourcePath": "src/roadmap-schedule-flow.ts"
+    },
+    {
+      "sourcePath": "src/roadmap-item-flow.ts"
+    },
+    {
+      "sourcePath": "src/research-contract.ts"
+    },
+    {
+      "sourcePath": "src/brief-contract.ts"
+    },
+    {
+      "sourcePath": "flow-definitions/roadmap-quick-scan-agent.json"
+    }
+  ],
+  "connectors": [
+    {
+      "connectionName": "roadmap-slack",
+      "connectorId": "slack",
+      "package": "@superdurable/connector-slack",
+      "version": "0.8.1",
+      "authMethodId": "",
+      "operations": [
+        "postChannelMessage",
+        "postThreadReply",
+        "postButtonMessage"
+      ],
+      "triggerBindings": [
+        {
+          "triggerName": "buttonClicked",
+          "bindingName": "roadmap-buttons"
+        },
+        {
+          "triggerName": "threadReplyCreated",
+          "bindingName": "roadmap-replies"
+        },
+        {
+          "triggerName": "channelThreadCreated",
+          "bindingName": "roadmap-ideas"
+        }
+      ]
+    },
+    {
+      "connectionName": "roadmap-github",
+      "connectorId": "github",
+      "package": "@superdurable/connector-github",
+      "version": "0.3.0",
+      "authMethodId": "github-oauth-repository",
+      "operations": [
+        "listIssues",
+        "createIssue",
+        "replaceIssueLabels",
+        "createIssueComment"
+      ],
+      "triggerBindings": []
+    },
+    {
+      "connectionName": "roadmap-github-projects",
+      "connectorId": "github",
+      "package": "@superdurable/connector-github",
+      "version": "0.3.0",
+      "authMethodId": "github-oauth-projects",
+      "operations": [
+        "addProjectItem",
+        "setProjectItemField",
+        "listProjectItems"
+      ],
+      "triggerBindings": []
+    },
+    {
+      "connectionName": "roadmap-hacker-news",
+      "connectorId": "hacker-news-daily",
+      "package": "@superdurable/connector-hackernews",
+      "version": "0.4.0",
+      "authMethodId": "",
+      "operations": [
+        "searchStories"
+      ],
+      "triggerBindings": []
+    },
+    {
+      "connectionName": "roadmap-web-feed",
+      "connectorId": "web-feed",
+      "package": "@superdurable/connector-web-feed",
+      "version": "0.1.0",
+      "authMethodId": "",
+      "operations": [
+        "readFeed",
+        "readPage"
+      ],
+      "triggerBindings": []
+    }
+  ]
+}

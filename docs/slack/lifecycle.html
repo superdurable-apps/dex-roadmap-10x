@@ -1,0 +1,116 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<style>
+  html, body { margin: 0; background: #ffffff; }
+  svg { display: block; font-family: -apple-system, "Helvetica Neue", Arial, sans-serif; }
+  .stage rect { stroke-width: 2; rx: 14; }
+  .stage text.name { font-size: 22px; font-weight: 700; fill: #1d1d1f; }
+  .stage text.hint { font-size: 14px; fill: #55555a; }
+  .flow { stroke: #3a3a3c; stroke-width: 2.5; fill: none; marker-end: url(#arrow); }
+  .exit { stroke: #c2410c; stroke-width: 2.2; fill: none; marker-end: url(#arrowRed); stroke-dasharray: 6 5; }
+  .back { stroke: #6b7280; stroke-width: 2.2; fill: none; marker-end: url(#arrowGrey); }
+  .cmd rect { fill: #1f2937; rx: 7; }
+  .cmd text { fill: #ffffff; font-family: "SF Mono", Menlo, monospace; font-size: 16px; font-weight: 600; }
+  .auto text { fill: #55555a; font-size: 15px; font-style: italic; }
+  .title { font-size: 26px; font-weight: 800; fill: #1d1d1f; }
+  .sub { font-size: 16px; fill: #55555a; }
+  .note { font-size: 15px; fill: #55555a; }
+</style>
+</head>
+<body>
+<svg width="1240" height="900" viewBox="0 0 1240 900" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#3a3a3c"/></marker>
+    <marker id="arrowRed" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#c2410c"/></marker>
+    <marker id="arrowGrey" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#6b7280"/></marker>
+  </defs>
+
+  <text class="title" x="40" y="50">Roadmap item lifecycle</text>
+  <text class="sub" x="40" y="78">Dark labels are what you reply in the item's Slack thread. Italic steps happen on their own.</text>
+
+  <!-- start -->
+  <g class="cmd"><rect x="40" y="120" width="170" height="34"/><text x="54" y="143">idea: &lt;title&gt;</text></g>
+  <text class="note" x="222" y="143">new message in #roadmap</text>
+  <path class="flow" d="M115 156 L115 222"/>
+
+  <!-- main row stages: y=230 -->
+  <g class="stage"><rect x="40" y="230" width="150" height="84" fill="#eef2ff" stroke="#6366f1"/><text class="name" x="62" y="266">Idea</text><text class="hint" x="62" y="292">issue filed</text></g>
+  <g class="stage"><rect x="270" y="230" width="170" height="84" fill="#eef2ff" stroke="#6366f1"/><text class="name" x="290" y="266">Validate</text><text class="hint" x="290" y="292">scan + research</text></g>
+  <g class="stage"><rect x="520" y="230" width="170" height="84" fill="#fef3c7" stroke="#d97706"/><text class="name" x="540" y="266">Decide</text><text class="hint" x="540" y="292">the gate</text></g>
+  <g class="stage"><rect x="790" y="230" width="150" height="84" fill="#eef2ff" stroke="#6366f1"/><text class="name" x="812" y="266">Learn</text><text class="hint" x="812" y="292">build to learn</text></g>
+  <g class="stage"><rect x="1030" y="230" width="170" height="84" fill="#eef2ff" stroke="#6366f1"/><text class="name" x="1050" y="266">Review</text><text class="hint" x="1050" y="292">on the kill date</text></g>
+
+  <!-- main arrows -->
+  <path class="flow" d="M190 272 L266 272"/>
+  <g class="cmd"><rect x="186" y="200" width="88" height="30"/><text x="194" y="221">research</text></g>
+
+  <path class="flow" d="M440 272 L516 272"/>
+  <g class="auto"><text x="442" y="214">report</text><text x="442" y="232">ready</text></g>
+  <g class="cmd"><rect x="270" y="326" width="56" height="30"/><text x="278" y="347">skip</text></g>
+  <text class="note" x="334" y="347">= go to the gate early</text>
+
+  <path class="flow" d="M690 272 L786 272"/>
+  <g class="cmd"><rect x="694" y="200" width="88" height="30"/><text x="704" y="221">approve</text></g>
+
+  <path class="flow" d="M940 272 L1026 272"/>
+  <g class="auto"><text x="944" y="214">kill date</text><text x="944" y="232">arrives</text></g>
+
+  <!-- change scope loop on Decide -->
+  <path class="back" d="M570 230 C 570 170, 640 170, 640 226"/>
+  <g class="cmd"><rect x="530" y="140" width="146" height="30"/><text x="540" y="161">change scope</text></g>
+
+  <!-- extend loop Review -> Learn -->
+  <path class="back" d="M1080 230 C 1060 150, 900 150, 880 226"/>
+  <g class="cmd"><rect x="936" y="140" width="74" height="30"/><text x="944" y="161">extend</text></g>
+
+  <!-- Scale -->
+  <g class="stage"><rect x="1030" y="400" width="170" height="70" fill="#dcfce7" stroke="#16a34a"/><text class="name" x="1050" y="443">Scale ✓</text></g>
+  <path class="flow" d="M1150 314 L1150 396"/>
+  <g class="cmd"><rect x="1160" y="340" width="58" height="30"/><text x="1168" y="361">keep</text></g>
+
+  <!-- Later -->
+  <g class="stage"><rect x="520" y="400" width="170" height="70" fill="#f3f4f6" stroke="#6b7280"/><text class="name" x="540" y="431">Later</text><text class="hint" x="540" y="455">parked</text></g>
+  <path class="back" d="M580 314 L580 396"/>
+  <g class="cmd"><rect x="440" y="370" width="84" height="30"/><text x="448" y="391">not now</text></g>
+  <path class="back" d="M640 400 L640 318"/>
+  <g class="cmd"><rect x="650" y="350" width="86" height="30"/><text x="658" y="371">revisit</text></g>
+
+  <!-- Killed bar -->
+  <g class="stage"><rect x="40" y="580" width="1160" height="60" fill="#ffedd5" stroke="#c2410c"/><text class="name" x="560" y="618">Killed ✕</text></g>
+  <path class="exit" d="M115 314 L115 576"/>
+  <path class="exit" d="M690 300 C 820 360, 820 500, 800 576"/>
+  <path class="exit" d="M605 470 L605 576"/>
+  <path class="exit" d="M1080 314 C 1000 420, 1000 500, 1010 576"/>
+  <g class="cmd"><rect x="125" y="490" width="52" height="30"/><text x="133" y="511">kill</text></g>
+  <g class="cmd"><rect x="742" y="480" width="52" height="30"/><text x="750" y="501">kill</text></g>
+  <g class="cmd"><rect x="615" y="510" width="52" height="30"/><text x="623" y="531">kill</text></g>
+  <g class="cmd"><rect x="1016" y="486" width="52" height="30"/><text x="1024" y="507">kill</text></g>
+
+  <text class="note" x="40" y="672">At the gate, approve / not now / kill take effect after 24 hours unless another decider replies veto.   Any stage: reply help.</text>
+
+  <!-- Brief lane -->
+  <line x1="40" y1="700" x2="1200" y2="700" stroke="#d1d5db" stroke-width="1.5"/>
+  <text class="title" x="40" y="740" style="font-size:22px">Brief (any stage): steer the MVP with your own discussion</text>
+
+  <g class="cmd"><rect x="40" y="772" width="160" height="34"/><text x="54" y="795">notes: &lt;paste&gt;</text></g>
+  <text class="note" x="40" y="830">chat log, memo, bullets</text>
+  <text class="note" x="40" y="850">中文或英文都可以</text>
+
+  <path class="flow" d="M206 789 L286 789"/>
+  <g class="stage"><rect x="292" y="752" width="250" height="76" fill="#eef2ff" stroke="#6366f1"/><text class="name" x="310" y="784" style="font-size:20px">Proposal vN</text><text class="hint" x="310" y="810">summary · changes · draft link</text></g>
+  <g class="auto"><text x="300" y="852">written by the research worker, 1–3 minutes</text></g>
+
+  <path class="flow" d="M542 789 L640 789"/>
+  <g class="cmd"><rect x="552" y="748" width="84" height="30"/><text x="560" y="769">confirm</text></g>
+  <g class="stage"><rect x="646" y="752" width="250" height="76" fill="#dcfce7" stroke="#16a34a"/><text class="name" x="664" y="784" style="font-size:20px">Brief adopted</text><text class="hint" x="664" y="810">fields update · saved in briefs/</text></g>
+
+  <text class="note" x="300" y="876">reply notes: again → a new proposal on top of this one</text>
+
+  <g class="cmd"><rect x="940" y="772" width="66" height="34"/><text x="952" y="795">brief</text></g>
+  <text class="note" x="1016" y="786">show the brief</text>
+  <text class="note" x="1016" y="806">in force (refresher)</text>
+</svg>
+</body>
+</html>

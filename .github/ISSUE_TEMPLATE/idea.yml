@@ -1,0 +1,27 @@
+name: New idea
+description: A big feature or product idea for the roadmap
+labels: ["bet"]
+body:
+  - type: textarea
+    id: idea
+    attributes:
+      label: The idea in one or two lines
+    validations:
+      required: true
+  - type: textarea
+    id: source
+    attributes:
+      label: Where it came from
+      description: A user, a workaround we saw, a competitor launch, our own pain. Links welcome.
+    validations:
+      required: true
+  - type: textarea
+    id: multiplier
+    attributes:
+      label: Multiplier question
+      description: If this were 10x or 100x cheaper to build, what would we do differently?
+  - type: textarea
+    id: validate
+    attributes:
+      label: What validation should answer
+      description: The questions the market research must settle before the decision gate.

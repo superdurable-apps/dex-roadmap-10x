@@ -1,0 +1,72 @@
+openapi: 3.1.0
+info:
+  title: Roadmap engine
+  version: 1.0.0
+  description: >-
+    The roadmap engine's own API. It has no sign-in, so it shows only the schedule's health and never an
+    item's content; items, gates and decisions live in Slack #roadmap, the GitHub board and Dex Web.
+paths:
+  /api/health:
+    get:
+      operationId: health
+      responses:
+        "200":
+          description: The web process serves.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [status]
+                properties:
+                  status: { type: string, const: ok }
+  /api/status:
+    get:
+      operationId: readStatus
+      description: When the schedule last polled the bets and posted a digest, and the last errors.
+      responses:
+        "200":
+          description: The schedule's state, or null before it started.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [schedule]
+                properties:
+                  schedule:
+                    oneOf:
+                      - type: "null"
+                      - $ref: "#/components/schemas/Schedule"
+  /api/poll:
+    post:
+      operationId: requestPoll
+      description: Lists the open bets now instead of at the next 15-minute poll.
+      responses:
+        "202":
+          description: The poll is queued.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [queued]
+                properties:
+                  queued: { type: boolean, const: true }
+components:
+  schemas:
+    Schedule:
+      type: object
+      required: [schedule, manualRuns]
+      properties:
+        schedule:
+          type: object
+          required: [timeZone, localTime, weekdaysOnly]
+          properties:
+            timeZone: { type: string }
+            localTime: { type: string }
+            weekdaysOnly: { type: boolean }
+        manualRuns: { type: integer }
+        lastPollAt: { type: string, format: date-time }
+        lastPollError: { type: string }
+        lastDigestAt: { type: string, format: date-time }
+        lastDigestDate: { type: string }
+        nextDigestAt: { type: string, format: date-time }
+        lastStartError: { type: string }
