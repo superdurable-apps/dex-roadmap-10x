@@ -56,7 +56,7 @@ export function gateText(state: ItemState, deciders: readonly string[], language
     research,
     fieldLines(state),
     "",
-    `${deciders.map(mention).join(" ")}: any of you decides; any other decider can veto within 24 hours. Decide by replying in this thread with one word: \`approve\`, \`change scope\`, \`not now\` or \`kill\`. Edit a field by replying, such as \`kill date: 2027-02-15\`. Approve needs a keep metric and a kill date.`,
+    `${deciders.map(mention).join(" ")}: any of you decides; any other decider can veto within 24 hours. Decide by replying in this thread with \`approve\`, \`change scope\`, \`not now\` or \`kill\`; add why after a dash, such as \`change scope - Reddit first\`, and it is posted on the issue as typed. Edit a field by replying, such as \`kill date: 2027-02-15\`. Approve needs a keep metric and a kill date.`,
   ].join("\n");
 }
 
@@ -89,6 +89,7 @@ export function helpText(state: ItemState): string {
   return [
     `*${link(state)} ${plain(state.title)}* is at *${state.stage}*.`,
     `*Now:* ${now[state.phase] ?? "The item is closed."}`,
+    "*Why:* put context after any command and a dash or a line break, such as `kill - no one asked twice`; the command applies and the context is posted on the issue (the board card) as typed. `field: value` lines in it edit the fields too.",
     "*Brief:* `notes: <paste>` adds discussion and proposes a new brief; `confirm` adopts it; `brief` shows the current one.",
     "*Any time:* edit a field with one line per field: `appetite: 2 weeks`, `mvp: ...`, `keep metric: ...`, `kill date: 2027-02-15`, `scale condition: ...`, `horizon: Now`, `health: At risk`, `build repo: owner/name`, `evidence: ...`.",
     "*New item:* post `idea: <title>` at the top of #roadmap; lines after the first become the issue body.",
@@ -147,9 +148,14 @@ export function buildIssueBody(state: ItemState): string {
   ].join("\n");
 }
 
-/** Whether a reply is exactly this one command word (case, mentions and trailing punctuation aside). */
-export function isWord(text: string, word: string): boolean {
-  return text.replace(/<@[A-Z0-9]+>/g, " ").trim().toLowerCase().replace(/[.!。！]+$/, "") === word;
+/**
+ * The issue comment that keeps a command's context: the decider's words after
+ * the command, as typed in Slack (Slack's &amp;, &lt; and &gt; escapes undone),
+ * quoted line by line so nothing in them is changed.
+ */
+export function contextComment(command: string, who: string, at: string, text: string): string {
+  const typed = text.replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&amp;/g, "&").slice(0, 60_000);
+  return [`**Roadmap \`${command}\`: context** (${at.slice(0, 10)}, by Slack user ${who}, verbatim from the Slack thread)`, "", ...typed.split("\n").map((line) => `> ${line}`)].join("\n");
 }
 
 const PROPOSAL_FIELDS: readonly [keyof BriefProposal["proposed"], string][] = [

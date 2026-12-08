@@ -49,7 +49,9 @@ export type DecisionAction =
   /** Raw discussion a decider pasted with notes:. */
   | "notes"
   /** A brief version adopted with confirm. */
-  | "brief";
+  | "brief"
+  /** The words a decider wrote after a command (`change scope - ...`), as typed. */
+  | "context";
 
 /** The gate fields a decider decides and the Flow writes to the board. */
 export interface GateFields {

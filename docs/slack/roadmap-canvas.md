@@ -68,7 +68,7 @@ Other fields: `scale condition`, `horizon` (Now / Next / Later), `build repo` (o
 
 ## Good to know
 
-- Commands are exact words. A typo like `aprove` gets a "Did you mean `approve`?" reply and changes nothing.
+- A reply starts with the command. Add why after a dash or a line break (`kill - no one asked twice`): the command applies and the context is posted on the issue as typed. A typo like `aprove` gets a "Did you mean `approve`?" reply and changes nothing.
 - Research reports live in GitHub: `your-org/roadmap`, folder `research/`. The gate message links them.
 - The board: GitHub Projects → Roadmap (your-org). It updates itself.
 - Weekly digest here on Mondays at 9:00 PT, with the decisions agenda.

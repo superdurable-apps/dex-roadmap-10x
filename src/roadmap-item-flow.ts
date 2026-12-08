@@ -60,7 +60,7 @@ import {
   briefStatusText,
   gateText,
   helpText,
-  isWord,
+  contextComment,
   proposalText,
   isHelpRequest,
   killedComment,
@@ -1593,14 +1593,55 @@ export interface Acceptance {
   readonly reason?: string;
 }
 
+/** Every command a reply can start with, longest first so `skip deep research` wins over `skip`. */
+const COMMAND_WORDS = ["skip deep research", "start research", "change scope", "extend once", "not now", "research", "approve", "revisit", "confirm", "extend", "brief", "skip", "kill", "veto", "keep"] as const;
+export type CommandWord = (typeof COMMAND_WORDS)[number];
+
+/** What follows a command and starts its context: a line break, a dash, a colon, a comma, a semicolon or a full stop. */
+const CONTEXT_SEPARATOR = /^[ \t]*(?:\r?\n|[-–—:,;.!。！，：；])/;
+
 /**
- * A one-line reply that names a decision, as a button would: Slack apps without
- * Interactivity never deliver clicks,
- * so every button has a text form. Returns the action ID for the item's phase.
+ * A reply that starts with a command: the command alone (case, leading
+ * mentions and trailing full stops aside), or the command, a separator and
+ * context, such as `change scope - Reddit and HN first`. The context is
+ * returned as typed. A space alone does not separate, so discussion such as
+ * "kill switch" or "research shows" is never a command; `kill:` and `keep:`
+ * stay the field edits they are (kill date, keep metric).
+ */
+export function parseCommand(text: string): { readonly word: CommandWord; readonly context: string } | undefined {
+  const rest = text.replace(/^\s*(?:<@[A-Z0-9]+>\s*)*/, "");
+  const lower = rest.toLowerCase();
+  for (const word of COMMAND_WORDS) {
+    if (!lower.startsWith(word)) {
+      continue;
+    }
+    const tail = rest.slice(word.length);
+    if (/^[\s.!。！]*$/.test(tail)) {
+      return { word, context: "" };
+    }
+    if ((word === "kill" || word === "keep") && /^\s*[:=]/.test(tail)) {
+      return undefined;
+    }
+    if (CONTEXT_SEPARATOR.test(tail)) {
+      return { word, context: tail.replace(/^[ \t]*[-–—:,;.!。！，：；]*\s*/, "").trimEnd() };
+    }
+  }
+  return undefined;
+}
+
+/**
+ * The decision a reply names, as a button would: Slack apps without
+ * Interactivity (such as a TeamSpace's shared platform app) never deliver clicks,
+ * so every button has a text form. Returns the action ID for the item's phase;
+ * the reply may carry context after the command (see `parseCommand`).
  */
 export function commandAction(text: string, phase: string): ActionId | undefined {
-  const words = text.replace(/<@[A-Z0-9]+>/g, " ").trim().toLowerCase().replace(/[.!]+$/, "").replace(/\s+/g, " ");
-  switch (words) {
+  const parsed = parseCommand(text);
+  return parsed === undefined ? undefined : commandWordAction(parsed.word, phase);
+}
+
+function commandWordAction(word: CommandWord, phase: string): ActionId | undefined {
+  switch (word) {
     case "start research":
     case "research":
       return ACTIONS.research;
@@ -1627,6 +1668,19 @@ export function commandAction(text: string, phase: string): ActionId | undefined
     default:
       return undefined;
   }
+}
+
+/**
+ * A command of the item's phase followed by a space and more words, such as
+ * "change scope we are building...": not applied (a space does not separate
+ * context), but worth a hint rather than silence.
+ */
+export function commandWithoutSeparator(text: string, phase: string): string | undefined {
+  const words = text
+    .replace(/^\s*(?:<@[A-Z0-9]+>\s*)*/, "")
+    .toLowerCase()
+    .replace(/^(kill date|keep metric|scale condition)\b.*/s, "");
+  return (PHASE_COMMANDS[phase] ?? []).find((command) => new RegExp(`^${command} +[a-z0-9]`).test(words));
 }
 
 /** The one-word commands each phase takes, as a decider types them. */
@@ -2094,10 +2148,11 @@ export class RoadmapItemFlow implements Flow<ItemStart> {
       enqueue(context, [{ key: `note:notes:${input.eventId}`, kind: "note", text: TEXTS[itemLanguage(state, this.dependencies.settings)].notesReceived(version) }]);
       return { output: { accepted: true, applied: [] }, nextSteps: [StepMovement.of(StartBriefTask, { version, mode: "propose" }), StepMovement.of(ProcessOutbox, {})] };
     }
-    if (isWord(input.text, "confirm")) {
-      return this.confirmBrief(context, state, input);
+    const parsed = parseCommand(input.text);
+    if (parsed?.word === "confirm") {
+      return this.confirmBrief(context, state, input, parsed.context);
     }
-    if (isWord(input.text, "brief")) {
+    if (parsed?.word === "brief") {
       enqueue(context, [{ key: `note:brief:${input.eventId}`, kind: "note", text: briefStatusText(state, briefState.get(context) ?? EMPTY_BRIEF, itemLanguage(state, this.dependencies.settings)) }]);
       return { output: { accepted: true, applied: [] }, nextSteps: [StepMovement.of(ProcessOutbox, {})] };
     }
@@ -2105,15 +2160,9 @@ export class RoadmapItemFlow implements Flow<ItemStart> {
       enqueue(context, [{ key: `note:help:${input.eventId}`, kind: "note", text: helpText(state) }]);
       return { output: { accepted: true, applied: [] }, nextSteps: [StepMovement.of(ProcessOutbox, {})] };
     }
-    const command = commandAction(input.text, state.phase);
-    if (command !== undefined) {
-      const outcome = clickEvent(state, { eventId: input.eventId, actionId: command, userId: input.userId, value: "" }, state.round);
-      if ("reason" in outcome) {
-        enqueue(context, [{ key: `note:command-refused:${input.eventId}`, kind: "note", text: `Not applied: ${plain(input.text).slice(0, 60)} (${outcome.reason})` }]);
-        return { output: { accepted: false, reason: outcome.reason }, nextSteps: [StepMovement.of(ProcessOutbox, {})] };
-      }
-      events.publish(context, outcome.event);
-      return { output: { accepted: true, applied: [] } };
+    const command = parsed === undefined ? undefined : commandWordAction(parsed.word, state.phase);
+    if (parsed !== undefined && command !== undefined) {
+      return this.applyCommand(context, state, input, parsed.word, command, parsed.context);
     }
     const { edits, refused } = parseFieldEdits(input.text);
     const applied = applyEdits(state, edits);
@@ -2138,11 +2187,16 @@ export class RoadmapItemFlow implements Flow<ItemStart> {
     }
     if (entries.length === 0) {
       // Not a command and not a field: discussion, unless it reads like a mistyped command.
-      const guess = nearMissCommand(input.text, state.phase);
-      if (guess === undefined) {
+      const spaced = commandWithoutSeparator(input.text, state.phase);
+      const guess = spaced === undefined ? nearMissCommand(input.text, state.phase) : undefined;
+      if (spaced === undefined && guess === undefined) {
         return { output: { accepted: false, applied: [] } };
       }
-      entries.push({ key: `note:near-miss:${input.eventId}`, kind: "note", text: `Nothing changed. Did you mean \`${guess}\`? Reply exactly \`${guess}\` to apply it, or \`help\` for every command.` });
+      entries.push(
+        spaced !== undefined
+          ? { key: `note:near-miss:${input.eventId}`, kind: "note", text: `Nothing changed. To apply \`${spaced}\` with context, put a dash or a line break after it, such as \`${spaced} - why\`; the context is posted on the issue.` }
+          : { key: `note:near-miss:${input.eventId}`, kind: "note", text: `Nothing changed. Did you mean \`${guess}\`? Reply exactly \`${guess}\` to apply it, or \`help\` for every command.` },
+      );
     }
     enqueue(context, entries);
     return { output: { accepted: applied.lines.length > 0, applied: applied.lines }, nextSteps: [StepMovement.of(ProcessOutbox, {})] };
@@ -2190,8 +2244,61 @@ export class RoadmapItemFlow implements Flow<ItemStart> {
     return { output: { accepted: true } };
   }
 
+  /**
+   * A command reply, perhaps with context after it. The command decides as its
+   * button would. The context is kept as typed: in the decision log and as an
+   * issue comment (the board card), and any `field: value` lines in it edit
+   * the fields first, so `approve` plus a `kill date:` line approves with it.
+   */
+  private applyCommand(
+    context: Context,
+    state: ItemState,
+    input: ReplyInput,
+    word: CommandWord,
+    action: ActionId,
+    note: string,
+  ): RPCResult<Acceptance & { readonly applied?: readonly string[] }> {
+    const outcome = clickEvent(state, { eventId: input.eventId, actionId: action, userId: input.userId, value: "" }, state.round);
+    if ("reason" in outcome) {
+      enqueue(context, [{ key: `note:command-refused:${input.eventId}`, kind: "note", text: `Not applied: \`${word}\` (${outcome.reason})${note ? "; the rest of the reply was not recorded either" : ""}` }]);
+      return { output: { accepted: false, reason: outcome.reason }, nextSteps: [StepMovement.of(ProcessOutbox, {})] };
+    }
+    if (note === "") {
+      events.publish(context, outcome.event);
+      return { output: { accepted: true, applied: [] } };
+    }
+    log(context, input.userId, "context", `${word}: ${note}`);
+    const entries: OutboxEntry[] = [{ key: `comment:context:${input.eventId}`, kind: "comment", body: contextComment(word, input.userId, now(), note) }];
+    const { edits, refused } = parseFieldEdits(note);
+    const applied = applyEdits(state, edits);
+    let next: ItemState = state;
+    if (applied.lines.length > 0) {
+      next = { ...applied.state, version: state.version + 1 };
+      for (const line of applied.lines) {
+        log(context, input.userId, line.startsWith("evidence:") ? "evidence" : "edit", line);
+      }
+      entries.push({ key: `note:edit:${input.eventId}`, kind: "note", text: `Updated: ${applied.lines.map((line) => `\`${plain(line).slice(0, 200)}\``).join(", ")}` });
+    }
+    if (refused.length > 0) {
+      entries.push({ key: `note:edit-refused:${input.eventId}`, kind: "note", text: `Not applied: ${refused.map(plain).join("; ")}` });
+    }
+    // Change scope with the new fields in the same reply: the gate posts again with them at once.
+    const scopeWithFields = word === "change scope" && edits.some((edit) => edit.field !== "evidence") && applied.lines.length > 0;
+    if (scopeWithFields) {
+      next = { ...next, awaitingScope: true };
+      log(context, input.userId, "change-scope", "Scope changed with new fields in the same reply.");
+    }
+    if (next !== state) {
+      item.set(context, next);
+      entries.push(...viewEntries(next));
+    }
+    enqueue(context, entries);
+    events.publish(context, scopeWithFields ? { kind: "scope-updated" } : outcome.event);
+    return { output: { accepted: true, applied: applied.lines }, nextSteps: [StepMovement.of(ProcessOutbox, {})] };
+  }
+
   /** confirm: the deciders adopt the proposed brief; its fields go through the same checks as a reply, then it is published. */
-  private confirmBrief(context: Context, state: ItemState, input: ReplyInput): RPCResult<Acceptance & { readonly applied?: readonly string[] }> {
+  private confirmBrief(context: Context, state: ItemState, input: ReplyInput, note = ""): RPCResult<Acceptance & { readonly applied?: readonly string[] }> {
     const texts = TEXTS[itemLanguage(state, this.dependencies.settings)];
     const brief = briefState.get(context) ?? EMPTY_BRIEF;
     const proposal = brief.proposal;
@@ -2220,7 +2327,14 @@ export class RoadmapItemFlow implements Flow<ItemStart> {
       applied.lines.map((line) => plain(line).slice(0, 120)),
       refused.map(plain),
     );
-    enqueue(context, [{ key: `note:brief-adopted:${proposal.version}`, kind: "note", text: adoptedText }, ...viewEntries(next)]);
+    if (note !== "") {
+      log(context, input.userId, "context", `confirm: ${note}`);
+    }
+    enqueue(context, [
+      { key: `note:brief-adopted:${proposal.version}`, kind: "note", text: adoptedText },
+      ...(note !== "" ? [{ key: `comment:context:${input.eventId}`, kind: "comment" as const, body: contextComment("confirm", input.userId, now(), note) }] : []),
+      ...viewEntries(next),
+    ]);
     if (next.awaitingScope && next.phase === "decide" && applied.lines.length > 0) {
       events.publish(context, { kind: "scope-updated" });
     }

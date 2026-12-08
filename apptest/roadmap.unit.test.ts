@@ -170,6 +170,34 @@ test("help names what can be replied at each stage", async () => {
   assert.match(helpText({ ...(state as object), stage: "Decide", phase: "decide" } as never), /`approve`, `change scope`, `not now` or `kill`/);
 });
 
+test("a reply that starts with a command applies it, and the words after a separator are its context, as typed", async () => {
+  const { parseCommand, commandAction, commandWithoutSeparator } = await import("../src/roadmap-item-flow.ts");
+  const { ACTIONS } = await import("../src/roadmap-types.ts");
+  const { contextComment } = await import("../src/item-render.ts");
+  const why = "we are building a community post watch for Reddit and Hacker News first, validate first before using paid API for X";
+  assert.deepEqual(parseCommand(`change scope - ${why}`), { word: "change scope", context: why });
+  assert.deepEqual(parseCommand(`<@U0AAAAAAAA1> Kill: nobody asked twice`), undefined); // kill: is the kill date field
+  assert.deepEqual(parseCommand("kill, nobody asked twice"), { word: "kill", context: "nobody asked twice" });
+  assert.deepEqual(parseCommand("Approve.\nkill date: 2027-03-01\nship it"), { word: "approve", context: "kill date: 2027-03-01\nship it" });
+  assert.deepEqual(parseCommand("not now — after the launch"), { word: "not now", context: "after the launch" });
+  assert.deepEqual(parseCommand("confirm: 同意"), { word: "confirm", context: "同意" });
+  assert.deepEqual(parseCommand("skip deep research. the scan is enough"), { word: "skip deep research", context: "the scan is enough" });
+  assert.deepEqual(parseCommand("Not now."), { word: "not now", context: "" });
+  // A space is not a separator: discussion that starts with a command word is not a command.
+  for (const text of ["kill switch first", "research shows people want it", "approve this please", "keep metric: weekly users", "kill date: 2027-02-15", "approved", "change scope?"]) {
+    assert.equal(parseCommand(text), undefined, text);
+  }
+  assert.equal(commandAction(`change scope - ${why}`, "decide"), ACTIONS.changeScope);
+  assert.equal(commandAction("kill\nnot worth it", "review"), ACTIONS.reviewKill);
+  // ...but a command of the phase followed by a space and words gets a hint, not silence.
+  assert.equal(commandWithoutSeparator(`change scope ${why}`, "decide"), "change scope");
+  assert.equal(commandWithoutSeparator("kill date is too soon", "decide"), undefined);
+  assert.equal(commandWithoutSeparator("research shows people want it", "decide"), undefined);
+  // The issue comment quotes every line unchanged, Slack's escapes undone.
+  const comment = contextComment("change scope", "U1", "2026-12-08T10:00:00Z", "Reddit &amp; HN first\n<@U2> agrees &lt;3");
+  assert.equal(comment, "**Roadmap `change scope`: context** (2026-12-08, by Slack user U1, verbatim from the Slack thread)\n\n> Reddit & HN first\n> <@U2> agrees <3");
+});
+
 test("a reply that reads like a mistyped command is answered with the command, never applied", async () => {
   const { nearMissCommand } = await import("../src/roadmap-item-flow.ts");
   assert.equal(nearMissCommand("aprove", "decide"), "approve");

@@ -109,6 +109,35 @@ import {
 {
   const mocks = newMocks();
   apptest(
+    "TestCommandWithContext",
+    async (env) => {
+      const { flow } = await reachGate(env);
+      const why = "we are building a community post watch for Reddit and Hacker News first, validate first before using paid API for X";
+      // A command, a dash and context: the command applies and the context is posted on the issue as typed.
+      const scoped = await reply(flow, env.dex, ALICE, `change scope - ${why}`, "reply-scope");
+      assert(scoped.accepted, `change scope with context was refused: ${JSON.stringify(scoped)}`);
+      await env.eventually(10_000, async () => mocks.github.createIssueComment().calls().some((call) => call.input.body.endsWith(`> ${why}`) && call.input.body.includes("`change scope`")));
+      await env.eventually(10_000, async () => slackPosts(mocks).some((post) => post.text.includes("asked to change the scope")));
+      const waiting = await waitItem(env.dex, flow, "item-1", (state) => state.awaitingScope === true);
+      assert(waiting.decisions.some((decision) => decision.action === "context" && decision.note === `change scope: ${why}`), "the context is not in the decision log");
+      // A command with field lines in its context edits them first: the gate posts again with the new MVP.
+      await reply(flow, env.dex, BOB, "change scope\nmvp: Reddit and HN watch\nX later", "reply-scope-2");
+      await env.eventually(10_000, async () => slackPosts(mocks).filter((post) => post.text.includes("Decision gate")).length === 2);
+      const gates = slackPosts(mocks).filter((post) => post.text.includes("Decision gate"));
+      assert(gates[1]!.text.includes("Reddit and HN watch"), `the second gate lacks the new MVP: ${gates[1]!.text}`);
+      // A command word, a space and more words is not applied; the thread gets a hint.
+      const spaced = await reply(flow, env.dex, ALICE, "kill it is not worth the X bill", "reply-spaced");
+      assert(!spaced.accepted, "a command without a separator was applied");
+      await env.eventually(10_000, async () => slackPosts(mocks).some((post) => post.text.includes("put a dash or a line break after it")));
+      await stopQuietly(env.dex, "item-1");
+    },
+    options(mocks),
+  );
+}
+
+{
+  const mocks = newMocks();
+  apptest(
     "TestVetoReturnsToTheGate",
     async (env) => {
       const { flow } = await reachGate(env);
